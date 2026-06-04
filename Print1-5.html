@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>えいご 単語（たんご）アプリ</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f0f9ff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: white;
+            border-radius: 20px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+            padding: 35px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            border: 4px solid #bae6fd;
+        }
+        h1 {
+            color: #0369a1;
+            font-size: 26px;
+            margin-bottom: 20px;
+        }
+        .mode-select p {
+            font-size: 18px;
+            color: #0c4a6e;
+            font-weight: bold;
+        }
+        .nav-buttons {
+            margin-bottom: 20px;
+        }
+        button {
+            background-color: #38bdf8;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 8px;
+            box-shadow: 0 4px 0 #0284c7;
+            transition: all 0.1s;
+        }
+        button:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+        button.secondary {
+            background-color: #94a3b8;
+            box-shadow: 0 4px 0 #475569;
+        }
+        .quiz-card {
+            background-color: #f8fafc;
+            border: 3px dashed #cbd5e1;
+            border-radius: 15px;
+            padding: 30px 20px;
+            margin-bottom: 20px;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+        .question-text {
+            font-size: 32px;
+            font-weight: bold;
+            color: #0f172a;
+            margin-bottom: 15px;
+            word-break: break-word;
+        }
+        .sentence-text {
+            font-size: 16px;
+            color: #475569;
+            margin-top: 10px;
+            line-height: 1.6;
+            text-align: left;
+            width: 100%;
+        }
+        .answer-text {
+            font-size: 28px;
+            font-weight: bold;
+            color: #ef4444;
+            margin-top: 20px;
+            background-color: #fee2e2;
+            padding: 10px 20px;
+            border-radius: 10px;
+            display: none;
+        }
+        .progress {
+            font-size: 16px;
+            color: #64748b;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        ruby {
+            ruby-position: over;
+        }
+        rt {
+            font-size: 10px;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1><ruby>英検<rt>えいけん</rt></ruby>2<ruby>級<rt>きゅう</rt></ruby> <ruby>単語<rt>たんご</rt></ruby>クイズ</h1>
+    
+    <div class="mode-select" id="modeSelect">
+        <p>どのクイズで<ruby>遊<rt>あそ</rt></ruby>ぶ？</p>
+        <button onclick="startQuiz('en-ja')">えいご ➔ にほんご</button>
+        <button onclick="startQuiz('ja-en')">にほんご ➔ えいご</button>
+        <button onclick="startQuiz('sentence')">あなうめクイズ</button>
+    </div>
+
+    <div id="quizArea" style="display: none;">
+        <div class="quiz-card" onclick="toggleAnswer()">
+            <div class="question-text" id="question"></div>
+            <div class="sentence-text" id="sentence"></div>
+            <div class="answer-text" id="answer"></div>
+        </div>
+        
+        <div class="nav-buttons">
+            <button id="showBtn" onclick="toggleAnswer()"><ruby>答<rt>こた</rt></ruby>えをみる</button>
+            <button id="nextBtn" onclick="nextQuestion()" style="display: none;"><ruby>次<rt>つぎ</rt></ruby>へすすむ</button>
+            <button class="secondary" onclick="resetQuiz()">もどる</button>
+        </div>
+        
+        <div class="progress" id="progress"></div>
+    </div>
+</div>
+
+<script>
+// 小学生向けデータ（穴埋め用の和訳文もセット）
+const wordData = [
+    // PRINT 1
+    { id: 1, en: "donate", ja: "<ruby>寄付<rt>きふ</rt></ruby>する（お金やモノをあげる）", ex: "A billionaire woman ( )d one million dollars to the charity.", trans: "ある<ruby>大富豪<rt>だいふごう</rt></ruby>の<ruby>女性<rt>じょせい</rt></ruby>が、その<ruby>慈善団体<rt>じぜんだんたい</rt></ruby>に100万ドルを<ruby>寄付<rt>きふ</rt></ruby>しました。" },
+    { id: 2, en: "secret", ja: "<ruby>秘密<rt>ひみつ</rt></ruby>の", ex: "A close couple should have no ( )s from each other.", trans: "<ruby>仲<rt>なか</rt></ruby>のよいカップルはお互いに<ruby>秘密<rt>ひみつ</rt></ruby>をあかすべきではありません。" },
+    { id: 3, en: "break out", ja: "（おなじく急に）おこる、<ruby>発生<rt>ハッセイ</rt></ruby>する", ex: "A fire ( ) in a restaurant last night.", trans: "<ruby>昨夜<rt>さくや</rt></ruby>、レストランで<ruby>火事<rt>かじ</rt></ruby>が起こりました。" },
+    { id: 4, en: "collapse", ja: "<ruby>崩壊<rt>ほうかい</rt></ruby>する（ボロボロにこわれる）", ex: "A lot of buildings in the city ( )d due to the earthquake.", trans: "<ruby>地震<rt>じしん</rt></ruby>のせいで、街のたくさんの建物がたおれました。" },
+    { id: 5, en: "apply for", ja: "<ruby>申<rt>もう</rt></ruby>しこむ", ex: "A lot of young people ( ) jobs online.", trans: "たくさんの若者がインターネットで仕事に申し込んでいます。" },
+    { id: 6, en: "promote", ja: "<ruby>応援<rt>おうえん</rt></ruby>して広める、進める", ex: "A new campaign was made to ( ) peace in the country.", trans: "国の平和をすすめるために、新しいキャンペーンが行われました。" },
+    { id: 7, en: "interfere with ~", ja: "じゃまをする、<ruby>妨害<rt>ぼうがい</rt></ruby>する", ex: "A teacher was sent to prison for ( ) little boys.", trans: "その先生は小さな男の子たちのじゃまをしたため、つかまりました。" },
+    { id: 8, en: "according to", ja: "〜によると", ex: "( ) the author, this book is his best.", trans: "<ruby>作者<rt>さくしゃ</rt></ruby>によると、この本は彼のいちばんの自信作です。" },
+    { id: 9, en: "additionally", ja: "そのうえ、おまけに", ex: "( ), I'm studying German.", trans: "そのうえ、私はドイツ語も勉強しています。" },
+    { id: 10, en: "after a while", ja: "しばらくして、すこし時間がたって", ex: "( ), she got bored and left.", trans: "しばらくして、彼女はあきて帰ってしまいました。" },
+    { id: 11, en: "independent", ja: "<ruby>独立<rt>どくりつ</rt></ruby>した（だれにも頼らない）", ex: "After she was hired, she became a strong ( ) woman.", trans: "仕事が決まったあと、彼女は強い自立した女性になりました。" },
+    { id: 12, en: "resolve", ja: "しっかりと<ruby>決意<rt>けつい</rt></ruby>する（決める）", ex: "After the group's discussion, they have ( )d to continue with their first plan.", trans: "グループで話し合ったあと、彼らは最初の計画のまま進めることを決めました。" },
+    { id: 13, en: "wealthy", ja: "お金持ちな、<ruby>裕福<rt>ゆうふく</rt></ruby>な", ex: "After years of working hard, he is now a ( ) man.", trans: "何年も一生懸命に働いたので、彼は今やおお金持ちです。" },
+    { id: 14, en: "cooperate", ja: "<ruby>協力<rt>きょうりょく</rt></ruby>する（みんなで力をあわせる）", ex: "All the members should ( ) so that the team will succeed.", trans: "チームが勝てるように、メンバー全員が協力するべきです。" },
+    { id: 15, en: "by nature", ja: "<ruby>生<rt>う</rt></ruby>まれつき、もともと", ex: "Ally knows how sweet Austin is ( ).", trans: "アリーは、オースティンが生まれつきどれほど優しいか知っています。" },
+    { id: 16, en: "maintain", ja: "キープする、を<ruby>維持<rt>いじ</rt></ruby>する", ex: "Although it was hard, the teacher was able to ( ) discipline in her class.", trans: "大変でしたが、先生はクラスのきまりを守らせることができました。" },
+    { id: 17, en: "co-worker", ja: "<ruby>同僚<rt>どうりょう</rt></ruby>（いっしょに働く仲間）", ex: "American workers in recent years have seen their ( )s laid off or downsized out of jobs.", trans: "<ruby>近年<rt>きんねん</rt></ruby>のアメリカの働く人たちは、いっしょに働く仲間が仕事を失うのを見てきました。" },
+    { id: 18, en: "official", ja: "<ruby>公式<rt>こうしき</rt></ruby>の（ちゃんとした、お上の）", ex: "An ( ) announcement was released by the chairman.", trans: "<ruby>リーダー<rt>りーだー</rt></ruby>から公式なお知らせが発表されました。" },
+    { id: 19, en: "secretly", ja: "ないしょで、こっそり", ex: "Ana and John met ( ) and signed a joint declaration.", trans: "アナとジョンは秘密裏に会って、約束の書類にサインをしました。" },
+    { id: 20, en: "Are you for or against ~?", ja: "〜に<ruby>賛成<rt>さんせい</rt></ruby>ですか？それとも<ruby>反対<rt>はんたい</rt></ruby>ですか？", ex: "( ) the bill?", trans: "あなたはその新しい決まりに賛成ですか、反対ですか？" },
+    { id: 21, en: "excited", ja: "ワクワクしている、<ruby>興奮<rt>こうふん</rt></ruby>した", ex: "Are you getting ( ) about your vacation?", trans: "お休みが楽しみでワクワクしていますか？" },
+    { id: 22, en: "as a matter of fact", ja: "実のところ、本当は", ex: "( ), he donated his old clothes to the orphanage." },
+    { id: 23, en: "as (理由)", ja: "〜なので（理由をいうとき）", ex: "( ) it's raining, the game got cancelled.", trans: "雨が降っているので、試合は中止になりました。" },
+    { id: 24, en: "ask for", ja: "〜を求める、たのむ", ex: "( ) a refund if the goods are damaged.", trans: "もし商品がこわれていたら、お金を返してもらうように頼んでください。" },
+    { id: 25, en: "basically", ja: "<ruby>基本的<rt>きほんてき</rt></ruby>に、だいたいは", ex: "( ) I can eat everything.", trans: "基本的には何でも食べられます。" },
+    { id: 26, en: "characteristic", ja: "<ruby>特徴<rt>とくちょう</rt></ruby>、その人らしさ", ex: "Big eye is a family ( ).", trans: "目が大きいのは、この家族の特徴です。" },
+    { id: 27, en: "lay eggs", ja: "たまごを<ruby>産<rt>う</rt></ruby>む", ex: "Birds ( ).", trans: "鳥は卵を産みます。" },
+    { id: 28, en: "both A and B", ja: "AもBも両方とも", ex: "( ) Sarah ( ) Tammy were watching her.", trans: "サラもタミーも両方が彼女のことを見ていました。" },
+    { id: 29, en: "beneficial", ja: "ためになる、<ruby>有益<rt>ゆうえき</rt></ruby>な", ex: "Breast-feeding is extremely ( ) to the health of infant.", trans: "母乳で育てることは、赤ちゃんの健康にとても良いことです。" },
+    { id: 30, en: "terrible", ja: "ものすごくいやな、ひどい", ex: "Buying this house is a ( ) waste of money.", trans: "この家を買うなんて、ひどいお金のむだづかいです。" },
+
+    // PRINT 2
+    { id: 31, en: "in return", ja: "お返しに、見返りに", ex: "Can I buy you lunch ( ) for your kindness?", trans: "優しくしてもらったお返しに、お昼ごはんをごちそうしてもいいですか？" },
+    { id: 32, en: "exchange", ja: "〜を交換（こうかん）する、とりかえる", ex: "Can I ( ) these shoes for a larger size?", trans: "この靴を、もっと大きいサイズにかえてもらえますか？" },
+    { id: 33, en: "next to", ja: "〜のとなりに", ex: "Can I sit ( ) my dad?", trans: "お父さんのとなりに座ってもいいですか？" },
+    { id: 34, en: "convert into...", ja: "〜を...に変える、つくり変える", ex: "Can we ( ) this room ( ) a second bathroom?", trans: "この部屋を2つ目のお風呂場につくり変えることはできますか？" },
+    { id: 35, en: "aid", ja: "<ruby>応援<rt>おうえん</rt></ruby>、たすけ、<ruby>援助<rt>えんじょ</rt></ruby>", ex: "Can you bring a first-( ) kit?", trans: "<ruby>救急箱<rt>きゅうきゅうばこ</rt></ruby>（たすけるお道具箱）を持ってきてくれますか？" },
+    { id: 36, en: "briefly", ja: "手短に、みじかく簡単に", ex: "Can you explain me ( )?", trans: "みじかく簡単に説明してくれますか？" },
+    { id: 37, en: "fill out", ja: "（プリントなどに）書きこむ", ex: "Can you ( ) the forms?", trans: "この紙に書きこんでくれますか？" },
+    { id: 38, en: "information", ja: "<ruby>情報<rt>じょうほう</rt></ruby>、おしらせ", ex: "Can you give us some ( ) on tours to Alaska?" },
+    { id: 39, en: "separate", ja: "わける、べつべつにする", ex: "Can you ( ) the tables for us?", trans: "テーブルをべつべつに離してくれますか？" },
+    { id: 40, en: "spread out", ja: "（地図などを）広げる", ex: "Can you ( ) the map?", trans: "地図を広げてくれますか？" },
+    { id: 41, en: "expectation", ja: "わくわくして待つこと、期待", ex: "Can you tell me your ( )?", trans: "どのくらい楽しみにして待っているか教えてくれますか？" },
+    { id: 42, en: "by no means", ja: "ぜったいに〜ではない", ex: "Climbing up the mountain is ( ) an easy way to exercise.", trans: "山登りは、ぜったいに簡単な運動ではありません。" },
+    { id: 43, en: "disease", ja: "病気（びょうき）", ex: "Cough is a very common ( ) among children.", trans: "せきは子供たちのあいだでよくある病気です。" },
+    { id: 44, en: "make room for~", ja: "〜のために場所をあける", ex: "Could you ( ) me?", trans: "私のためにすき間をあけてくれますか？" },
+    { id: 45, en: "warmth", ja: "あたたかさ", ex: "Daiki is full of human ( ).", trans: "ダイキは人間らしいあたたかさ（優しさ）にあふれています。" },
+    { id: 46, en: "ban", ja: "だめ！と禁止すること", ex: "David was ( )ned from driving for three years.", trans: "デビッドは3年間、車の運転を禁止されました。" },
+    { id: 47, en: "alternative", ja: "代わりの、もう一つの", ex: "Do you know an ( ) venue for the party?", trans: "パーティーをする、もう一つの別の場所を知っていますか？" },
+    { id: 48, en: "operate", ja: "動かす、動く、<ruby>運転<rt>うんてん</rt></ruby>・<ruby>操作<rt>そうさ</rt></ruby>する", ex: "Do you know how to ( ) this machine?", trans: "この機械の動かし方を知っていますか？" },
+    { id: 49, en: "stay up", ja: "（寝ないで）おきている", ex: "Do you ( ) still?", trans: "まだ寝ないでおきているの？" },
+    { id: 50, en: "besides", ja: "そのうえ、〜のほかに", ex: "Do you watch any other movies ( ) horror?", trans: "ホラー映画のほかに、何か映画を見ますか？" },
+    { id: 51, en: "cut in", ja: "わりこむ（列や話に）", ex: "Don't ( ).", trans: "あいだにわりこまないで。" },
+    { id: 52, en: "drop", ja: "落とす", ex: "Don't ( ) it!", trans: "落とさないでね！" },
+    { id: 53, en: "nerves", ja: "イライラ、ピリピリした気持ち、<ruby>神経<rt>しんけい</rt></ruby>", ex: "Don't strain your ( ).", trans: "そんなにイライラして神経を使わないで。" },
+    { id: 54, en: "cheap", ja: "（値段が）安い", ex: "Don't you think this is too ( )?", trans: "これは安すぎると思いませんか？" },
+    { id: 55, en: "capable", ja: "力がある、優秀な", ex: "Dr. Joseph is a ( ) doctor at a well-known hospital.", trans: "ジョセフ先生は、有名な病院のとても優秀なドクターです。" },
+    { id: 56, en: "individual", ja: "一人ひとりの、それぞれの", ex: "Each child has his or her own ( ) needs.", trans: "子供には、一人ひとりそれぞれ必要なものがあります。" },
+    { id: 57, en: "frequent", ja: "なんどもおこる、<ruby>頻繁<rt>ひんぱん</rt></ruby>な", ex: "Earthquakes have been very ( ) this year.", trans: "今年は地震がなんども頻繁に起こっています。" },
+    { id: 58, en: "be equal to", ja: "〜とおなじ、＝（イコール）である", ex: "Eight minus two ( ) six.", trans: "8ひく2は、6に等しいです。" },
+    { id: 59, en: "offer", ja: "「どうぞ」とあげる、申し出る", ex: "Emily was ( ) a job in London.", trans: "エミリーはロンドンでの仕事を「やりませんか」と言われました。" },
+    { id: 60, en: "even though..", ja: "たとえ〜だとしても", ex: "( ) my son is happy he can't be himself.", trans: "息子はうれしいときであっても、すなおになれません。" },
+
+    // PRINT 3
+    { id: 61, en: "complicated", ja: "<ruby>複雑<rt>ふくざつ</rt></ruby>な、ややこしくてむずかしい", ex: "Everybody was confused because of the ( ) instructions.", trans: "やり方がややこしくて複雑だったので、みんな困ってしまいました。" },
+    { id: 62, en: "focus on~", ja: "〜にしっかり集中する", ex: "( ) the class.", trans: "授業に集中しなさい。" },
+    { id: 63, en: "essential", ja: "ぜったいに必要な、なくてはならない", ex: "Food, shelter, clean water and air are ( ) to our lives.", trans: "食べ物、お家、きれいな水と空気は、私たちの生活になくてはならないものです。" },
+    { id: 64, en: "for all I know", ja: "たぶん、私の知るかぎりでは", ex: "( ), he lived in the U.S.", trans: "たぶん、彼はアメリカに住んでいました。" },
+    { id: 65, en: "for instance", ja: "たとえば（例をだすとき）", ex: "( ), there a lot of beauty products available in Asia.", trans: "たとえば、アジアにはたくさんの化粧品があります。" },
+    { id: 66, en: "fortunately", ja: "運よく、ラッキーなことに", ex: "( ), we got home before midnight.", trans: "ラッキーなことに、私たちは夜の12時前にお家につきました。" },
+    { id: 67, en: "fortune", ja: "ラッキー、幸運、大金", ex: "( ) smiled on me.", trans: "私に幸運の神様がほほえみました。" },
+    { id: 68, en: "come up with", ja: "（グッドアイデアを）思いつく", ex: "Gavin's ( ) a new way to use up cold pizza.", trans: "ギャビンは、つめたいピザをおいしく食べる新しい方法を思いつきました。" },
+    { id: 69, en: "generally", ja: "ふつうは、だいたいは、一般的に", ex: "( ), I prefer painting with acrylic paint.", trans: "ふつう、私はアクリル絵の具で絵を描くのが好きです。" },
+    { id: 70, en: "work on~", ja: "〜にとりくむ、がんばる", ex: "Get to ( ) the studying.", trans: "勉強にとりかかりなさい。" },
+    { id: 71, en: "employee", ja: "会社で働く人、社員、従業員", ex: "Haruki has been a hardworking ( ) in our company for the last 3 years.", trans: "ハルキはここ3年間、私たちの会社でよく働く社員です。" },
+    { id: 72, en: "grief", ja: "深いかなしみ", ex: "He abandoned himself to ( ).", trans: "彼は深い悲しみにくれて、何も手につかなくなりました。" },
+    { id: 73, en: "by instinct", ja: "カンで、本能で", ex: "He always makes decisions ( ).", trans: "彼はいつもカン（本能）で決めています。" },
+    { id: 74, en: "make up for", ja: "（遅れたり失敗した分を）とりもどす、うめあわせする", ex: "He bought me dinner to ( ) being so late yesterday.", trans: "彼は昨日、大遅刻したおわび（うめあわせ）に夜ごはんをごちそうしてくれました。" },
+    { id: 75, en: "break in", ja: "（どろぼうが）おしいる、無理やり入る", ex: "He ( ) the house.", trans: "彼は家におし入りました。" },
+    { id: 76, en: "injury", ja: "ケガ", ex: "He came back without ( ).", trans: "彼はケガもなく無傷で帰ってきました。" },
+    { id: 77, en: "consume", ja: "つかう、バクバク食べる、<ruby>消費<rt>しょうひ</rt></ruby>する", ex: "He ( )s huge amounts of bread with every breakfast.", trans: "彼は朝ごはんのたびに、ものすごい量のパンを食べます。" },
+    { id: 78, en: "contribute", ja: "<ruby>貢献<rt>こうけん</rt></ruby>する、役に立つ、力をかす", ex: "He ( )d to solve his mother's problems.", trans: "お母さんのトラブルを解決する手助けをしました。" },
+    { id: 79, en: "respond to", ja: "お返事をする、反応する", ex: "He did not ( ) his mother.", trans: "彼はお母さんにお返事をしませんでした。" },
+    { id: 80, en: "show interest in ~", ja: "〜に興味をもつ、関心をしめす", ex: "He didn't ( ) any ( ) my idea.", trans: "彼は私のアイデアにぜんぜん興味を示しませんでした。" },
+    { id: 81, en: "every time..", ja: "〜するときは、いつでも毎回", ex: "He eats dinner ( ) he comes.", trans: "彼は遊びに来るときは、いつも毎回ごはんを食べていきます。" },
+    { id: 82, en: "extreme", ja: "すごすぎる、極端な", ex: "He enjoys playing ( ) sports during his free time.", trans: "彼はひまなとき、ハラハラする激しいスポーツ（スノボなど）を楽しんでいます。" },
+    { id: 83, en: "moreover", ja: "さらに、そのうえ", ex: "He enjoys writing lyrics, ( ), composing songs.", trans: "彼は歌詞を書くのが好きで、さらに曲をつくることも楽しんでいます。" },
+    { id: 84, en: "expand", ja: "広げる、大きくなる", ex: "He ( )ed his number of shops significantly in the 1980s.", trans: "彼は1980年代に、お店の数をぐんと広げました。" },
+    { id: 85, en: "explain", ja: "<ruby>説明<rt>せつめい</rt></ruby>する", ex: "He ( )ed how the machine worked.", trans: "彼はその機械がどうやって動くのか説明しました。" },
+    { id: 86, en: "injure", ja: "ケガをさせる、傷つける", ex: "He fell and ( )d his legs.", trans: "彼はころんで、足をケガしてしまいました。" },
+    { id: 87, en: "found", ja: "（会社や学校を）つくる、設立（せつりつ）する", ex: "He ( )ed the company.", trans: "彼はその会社をつくりました（おこしました）。" },
+    { id: 88, en: "hesitant", ja: "モジモジした、ためらいがちな", ex: "He gave me a ( ) smile.", trans: "彼はモジモジしながら、はにかんだ笑顔をみせました。" },
+    { id: 89, en: "generously", ja: "太っ腹に、気前よく、優しく", ex: "He ( ) paid all the expenses for my college.", trans: "彼は気前よく、私の大学のお金をぜんぶ払ってくれました。" },
+    { id: 90, en: "have nothing to do with", ja: "〜とはぜんぜん関係がない", ex: "He ( ) my family.", trans: "彼は私の家族とは何の関係もありません。" },
+
+    // PRINT 4
+    { id: 91, en: "increasingly", ja: "ますます、だんだんと多く", ex: "He ( ) got angry.", trans: "彼はだんだん、ますます怒ってきました。" },
+    { id: 92, en: "in a sense", ja: "ある意味では、見方によっては", ex: "He is a genius ( ).", trans: "ある意味では、彼は天才です。" },
+    { id: 93, en: "be bound to do", ja: "ぜったいに〜する、するはずだ", ex: "He ( ) repair his car.", trans: "彼は車をなおす決まり（義務）があります。" },
+    { id: 94, en: "far from", ja: "ぜんぜん〜ではない、遠くおよばない", ex: "He is ( ) rich.", trans: "彼はぜんぜんお金持ちではありません。" },
+    { id: 95, en: "good-looking", ja: "かっこいい、顔立ちがいい", ex: "He is ( ).", trans: "彼は顔立ちがよくてかっこいいです。" },
+    { id: 96, en: "be strict with", ja: "〜にきびしい", ex: "He ( ) himself.", trans: "彼は自分にとてもきびしいです。" },
+    { id: 97, en: "be willing to do", ja: "「いいよ！」と進んで〜する", ex: "He ( ) visit his aunts.", trans: "彼は喜んで（進んで）おばさんの家に行きます。" },
+    { id: 98, en: "appetite", ja: "食欲（ごはんを食べたい気持ち）", ex: "He lost his ( ) after he heard the bad news.", trans: "彼はその悪いニュースを聞いたあと、食欲がなくなってしまいました。" },
+    { id: 99, en: "protect from...", ja: "〜を...から守る", ex: "He ( ) me ( ) the accident.", trans: "彼は事故から私を守ってくれました。" },
+    { id: 100, en: "prove", ja: "<ruby>証明<rt>しょうめい</rt></ruby>する、〜だとわかる", ex: "He ( )d himself innocent.", trans: "彼は、自分が何も悪いことをしていない（無実だ）と証明しました。" },
+    { id: 101, en: "release", ja: "はなつ、自由にする、発売する", ex: "He ( )d 20 balloons into the air.", trans: "彼は20個の風船を空にはなちました。" },
+    { id: 102, en: "retire from ~", ja: "（仕事を）やめる、引退する", ex: "He ( )d service.", trans: "彼は仕事を引退しました。" },
+    { id: 103, en: "sit up", ja: "（寝ないで）起きあがっている、夜ふかしする", ex: "He ( ) all night because he had a lot of assignments.", trans: "彼は宿題がたくさんあったので、一晩中寝ないで起きていました。" },
+    { id: 104, en: "witness", ja: "目撃者、しょうにん", ex: "He signed the contract in the presence of three ( )es.", trans: "彼は3人の目撃者の前で、約束のサインをしました。" },
+    { id: 105, en: "adopt", ja: "（アイデアなどを）取り入れる、採用する", ex: "He thinks it's time to ( ) a new business strategy.", trans: "彼はそろそろ新しい作戦を取り入れるべきだと思っています。" },
+    { id: 106, en: "instead of~", ja: "〜の代わりに", ex: "He used spoon and fork ( ) chopsticks.", trans: "彼はお箸の代わりに、スプーンとフォークを使いました。" },
+    { id: 107, en: "delicate", ja: "<ruby>繊細<rt>せんさい</rt></ruby>な、こわれやすくて大事な", ex: "He was careful in handling ( ) situations.", trans: "彼はむずかしくてデリケートな問題を、慎重にあつかいました。" },
+    { id: 108, en: "cruel", ja: "残酷な、いじわるな", ex: "He was imprisoned because he was very ( ) to his wife.", trans: "彼は奥さんにとてもひどいいじわる（残酷なこと）をしたため、つかまりました。" },
+    { id: 109, en: "instantly", ja: "すぐに、その場ですぐに", ex: "He was killed ( ).", trans: "彼はその場ですぐに（即死）亡くなってしまいました。" },
+    { id: 110, en: "election", ja: "選挙（せんきょ）", ex: "He won an ( ).", trans: "彼は選挙に勝ちました。" },
+    { id: 111, en: "at the cost of~", ja: "〜を犠牲にして、引きかえにして", ex: "He worked so hard ( ) his health.", trans: "彼は健康を犠牲にするほど、一生懸命に働きすぎました。" },
+    { id: 112, en: "manufacture", ja: "（工場などでモノを）つくる、製造する", ex: "He works for an ice cream ( ) company.", trans: "彼はアイスクリームをつくる工場（会社）で働いています。" },
+    { id: 113, en: "ability", ja: "能力、できる力", ex: "He's a man of considerable ( ).", trans: "彼はかなりの力（才能）を持った人です。" },
+    { id: 114, en: "project", ja: "計画、大きな仕事・イベント", ex: "He's doing a class ( ) on corruption.", trans: "彼は学校の授業で、わるい政治についての調べ学習（プロジェクト）をしています。" },
+    { id: 115, en: "upstairs", ja: "上の階へ、2階へ", ex: "He's ( ) doing yoga.", trans: "彼は上の階（2階）でヨガをしています。" },
+    { id: 116, en: "hence", ja: "だから、それゆえに", ex: "( ), I have to stay here.", trans: "だから、私はここに残らなければなりません。" },
+    { id: 117, en: "belief", ja: "信じるきもち、しんこう", ex: "Her battle against breast cancer has strengthened her ( ) in God.", trans: "病気とのたたかいの中で、彼女は神様を信じる気持ちが強くなりました。" },
+    { id: 118, en: "express", ja: "（言葉や顔で気持ちを）あらわす、表現する", ex: "Her eyes ( )ed excitement and happiness.", trans: "彼女の目は、ワクワクとうれしい気持ちであふれていました（表していました）。" },
+    { id: 119, en: "artificial", ja: "人工の、人間がつくりもの", ex: "Her garland was made of ( ) flowers.", trans: "彼女の花かざりは、造花（ニセモノのお花）で作られていました。" },
+    { id: 120, en: "invention", ja: "発明（新しいモノをつくること）", ex: "Her ( ) changed our world.", trans: "彼女のすばらしい発明が、世界をかえました。" },
+
+    // PRINT 5
+    { id: 121, en: "available", ja: "手に入る、つかえる、空いている", ex: "Her new album is ( ) at music stores all across the country.", trans: "彼女の新しいCDは、全国のおもちゃ屋さん（CDショップ）で手に入ります。" },
+    { id: 122, en: "have priority over~", ja: "〜よりも優先される、大事にされる", ex: "Her opinion ( ) mine.", trans: "彼女の意見は、私の意見よりも優先されます（大事にされます）。" },
+    { id: 123, en: "effective", ja: "<ruby>効果的<rt>こうかてき</rt></ruby>な、ききめがある", ex: "Her proposal might be ( ) for this issue.", trans: "彼女のアイデアは、この問題にとてもききめがあるかもしれません。" },
+    { id: 124, en: "proposal", ja: "提案、おすすめの計画", ex: "Her ( ) was very creative.", trans: "彼女の提案（作戦）は、とてもおもしろかったです。" },
+    { id: 125, en: "to the point", ja: "ズバリ正解の、的をえている", ex: "His answers were great and straight ( ).", trans: "彼の答えはズバリ正解で、とてもハキハキしていました。" },
+    { id: 126, en: "knowledge", ja: "知識、知っていること", ex: "His ( ) of English grammar is very extensive.", trans: "彼の英語のきまり（文法）についての知識は、ものすごいです。" },
+    { id: 127, en: "prevent - from doing", ja: "〜が...するのを止める、防ぐ", ex: "His mom tried to ( ) leaving.", trans: "彼のお母さんは、彼が行ってしまうのを止めようとしました。" },
+    { id: 128, en: "behavior", ja: "行動、ふるまい", ex: "His research involved the study of instinctive ( ) in animals." },
+    { id: 129, en: "excellent", ja: "ものすごく良い、優秀な", ex: "His sports car is in ( ) condition.", trans: "彼のスポーツカーは、めちゃくちゃ状態が良い（ピカピカ）です。" },
+    { id: 130, en: "develop into -", ja: "〜へと大きくなる、<ruby>発展<rt>ハッテン</rt></ruby>する", ex: "His statement is going to ( ) an international issue.", trans: "彼の言った一言が、世界中の大きなニュース（大問題）になりそうです。" },
+    { id: 131, en: "encourage", ja: "応援する、はげます", ex: "His tutor ( )ed him to read more English books.", trans: "家庭教師の先生は、彼にもっと英語の本を読むように応援しました。" },
+    { id: 132, en: "legal", ja: "法律の、きまり通りの", ex: "His uncle is his ( ) guardian.", trans: "彼のおじさんは、彼の法律上の守り人（保護者）です。" },
+    { id: 133, en: "give rise to", ja: "（悪いことなどを）おこす、生みだす", ex: "His words may ( ) serious trouble.", trans: "彼の言った言葉が、大きなしんぱいごと（トラブル）をおこすかもしれません。" },
+    { id: 134, en: "hold on", ja: "（電話を切らないで）ちょっと待つ", ex: "( ) for a minute; I need to check the records.", trans: "（お電話を）切らないでちょっと待って、メモを確認します。" },
+    { id: 135, en: "account for", ja: "〜の理由を説明する", ex: "How do you ( ) his failure?", trans: "なぜ彼が失敗してしまったのか、どう説明しますか？" },
+    { id: 136, en: "comfort", ja: "あんしん、快適さ（気持ちよさ）", ex: "How is the ( ) of use?", trans: "使いごこち（気持ちよさ）はどうですか？" },
+    { id: 137, en: "however", ja: "だけど、しかしながら", ex: "( ), he is unlikely to succeed in getting his bill through.", trans: "だけど、彼がその新しいきまりを通すのはむずかしそうです。" },
+    { id: 138, en: "humidity", ja: "しつど（空気のじめじめ度）", ex: "( ) is high.", trans: "しつど（空気のじめじめ）が高いです。" },
+    { id: 139, en: "delete", ja: "消す、デリートする", ex: "I accidentally ( )d the entire report.", trans: "間違えて、プリント（レポート）の中身をぜんぶ消しちゃいました。" },
+    { id: 140, en: "concept", ja: "考え方、イメージ、概念", ex: "I agree with the ( ).", trans: "私はその考え方に賛成です。" },
+    { id: 141, en: "treatment", ja: "治療、手あて", ex: "I am continuing ( ).", trans: "私は今も（病院での）手あてを続けています。" },
+    { id: 142, en: "be ready to do", ja: "〜する準備ができている", ex: "I ( ) play with my friends outside." },
+    { id: 143, en: "be satisfied with", ja: "〜に満足している、納得だ", ex: "I ( ) your answer.", trans: "あなたのお返事に納得（満足）しています。" },
+    { id: 144, en: "be suspicious of", ja: "〜をあやしむ、疑う", ex: "I ( ) him.", trans: "私は彼があやしいなと疑っています。" },
+    { id: 145, en: "achievement", ja: "やったこと、がんばった成果、業績", ex: "I am very proud of your ( )s.", trans: "あなたががんばって成し遂げたことを、とても誇りに思います。" },
+    { id: 146, en: "turn into", ja: "〜に変わっちゃう、変身する", ex: "I am worried that it might ( ) the same result.", trans: "また同じダメな結果に変わってしまわないか、しんぱいです。" },
+    { id: 147, en: "cooperation", ja: "協力してくれること", ex: "I appreciate your ( ).", trans: "協力してくれて、本当にありがとう。" },
+    { id: 148, en: "approve of -", ja: "〜を「いいよ」とみとめる、賛成する", ex: "I ( ) your plan.", trans: "あなたの作戦に「いいよ」と賛成します。" },
+    { id: 149, en: "raise money", ja: "お金を集める", ex: "I can not ( ).", trans: "私はお金を用意すること（集めること）ができません。" },
+    { id: 150, en: "for example", ja: "たとえば", ex: "I can play quite a few musical instruments, ( ), the flute, the violin and the piano.", trans: "私はたくさんの楽器がひけます。たとえばフルート、バイオリン、ピアノです。" }
+];
+
+let currentMode = '';
+let quizWords = [];
+let currentIndex = 0;
+let answerVisible = false;
+
+function startQuiz(mode) {
+    currentMode = mode;
+    quizWords = [...wordData].sort(() => Math.random() - 0.5); // シャッフル
+    currentIndex = 0;
+    
+    document.getElementById('modeSelect').style.display = 'none';
+    document.getElementById('quizArea').style.display = 'block';
+    
+    showQuestion();
+}
+
+function showQuestion() {
+    answerVisible = false;
+    const word = quizWords[currentIndex];
+    
+    const qEl = document.getElementById('question');
+    const sEl = document.getElementById('sentence');
+    const aEl = document.getElementById('answer');
+    const showBtn = document.getElementById('showBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    
+    aEl.style.display = 'none';
+    showBtn.style.display = 'inline-block';
+    nextBtn.style.display = 'none';
+    
+    if (currentMode === 'en-ja') {
+        qEl.innerText = word.en;
+        sEl.innerText = "にほんごの意味（いみ）をおもいだしたら「答えをみる」をおしてね。";
+        aEl.innerHTML = word.ja;
+    } else if (currentMode === 'ja-en') {
+        qEl.innerHTML = word.ja;
+        sEl.innerText = "えいごを思い出したら「答えをみる」をおしてね。";
+        aEl.innerText = word.en;
+    } else if (currentMode === 'sentence') {
+        qEl.innerText = "(  ) に入るえいごは？";
+        // 穴埋め用の英文 ＋ 単語の意味 ＋ 英文の日本語訳を表示！
+        sEl.innerHTML = `
+            <div style="font-size:20px; color:#1e293b; font-weight:bold; margin-bottom:10px;">${word.ex}</div>
+            <div style="color:#0284c7; font-weight:bold; margin-bottom:5px;">💡単語のいみ: ${word.ja}</div>
+            <div style="color:#475569; font-size:15px; background-color:#f1f5f9; padding:8px; border-radius:6px;">🇯🇵文のいみ: ${word.trans || '（※もとのプリントの文を参考にしよう！）'}</div>
+        `;
+        aEl.innerText = word.en;
+    }
+    
+    document.getElementById('progress').innerText = `いま： ${currentIndex + 1} / ${quizWords.length} 問（もん）め`;
+}
+
+function toggleAnswer() {
+    if (!answerVisible) {
+        document.getElementById('answer').style.display = 'block';
+        document.getElementById('showBtn').style.display = 'none';
+        document.getElementById('nextBtn').style.display = 'inline-block';
+        answerVisible = true;
+    }
+}
+
+function nextQuestion() {
+    currentIndex++;
+    if (currentIndex < quizWords.length) {
+        showQuestion();
+    } else {
+        alert('ぜんぶの問題（もんだい）がおわったよ！がんばったね！');
+        resetQuiz();
+    }
+}
+
+function resetQuiz() {
+    document.getElementById('modeSelect').style.display = 'block';
+    document.getElementById('quizArea').style.display = 'none';
+}
+
+document.addEventListener('keydown', function(event) {
+    if (document.getElementById('quizArea').style.display === 'block') {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (!answerVisible) {
+                toggleAnswer();
+            } else {
+                nextQuestion();
+            }
+        }
+    }
+});
+</script>
+
+</body>
+</html>
